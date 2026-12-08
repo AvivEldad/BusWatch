@@ -1,3 +1,14 @@
+"""
+Ride analysis module.
+
+Coordinates the analysis of a scheduled bus ride
+at a specific stop.
+
+Retrieves the required GTFS and SIRI data, invokes
+the arrival estimator, calculates the delay,
+handles errors and returns a structured result.
+"""
+
 import logging
 import requests
 
