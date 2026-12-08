@@ -1,9 +1,21 @@
+"""
+Open Bus API client.
+
+Responsible for retrieving, filtering and validating
+GTFS and SIRI data from the Open Bus Stride API.
+
+Handles HTTP requests, pagination, route selection,
+ride matching and stop identification.
+"""
+
 import requests
 from datetime import datetime, timedelta
 
 BASE_URL = "https://open-bus-stride-api.hasadna.org.il"
 
-
+# Send a GET request to the specified API endpoint
+# with the provided parameters and return the decoded JSON response.
+# Raise an exception if the HTTP request fails.
 def get_data(endpoint, params):
     response = requests.get(
         f"{BASE_URL}{endpoint}",
@@ -15,7 +27,9 @@ def get_data(endpoint, params):
 
     return response.json()
 
-
+# Retrieve all GTFS routes matching the given line number
+# on a specific date, including different operators,
+# directions and route alternatives.
 def get_routes(line_number, date):
     endpoint = "/gtfs_routes/list"
 
@@ -28,6 +42,9 @@ def get_routes(line_number, date):
 
     return get_all_data(endpoint, params)
 
+# Find exactly one GTFS route matching the line number,
+# date, operator, direction and route alternative.
+# Raise an exception if no unique match exists.
 def find_route(line_number, date, operator_ref, direction, alternative):
     routes = get_routes(line_number, date)
 
@@ -46,6 +63,7 @@ def find_route(line_number, date, operator_ref, direction, alternative):
 
     return matching_routes[0]
 
+# Retrieve the scheduled GTFS rides for a specific route ID
 def get_scheduled_rides(route_id):
     endpoint = "/gtfs_rides/list"
 
@@ -56,7 +74,9 @@ def get_scheduled_rides(route_id):
 
     return get_data(endpoint, params)
 
-
+# Find exactly one scheduled ride for the given route ID
+# and scheduled departure timestamp.
+# Raise an exception if no unique match exists.
 def find_scheduled_ride(route_id, departure_time):
     rides = get_scheduled_rides(route_id)
 
@@ -76,6 +96,9 @@ def find_scheduled_ride(route_id, departure_time):
 
     return matching_rides[0]
 
+# Retrieve scheduled GTFS stop records for a specific ride.
+# If a stop code is provided, filter the results by that stop.
+# Otherwise, retrieve the ride's stops, up to 100 results.
 def get_scheduled_ride_stops(ride_id, stop_code=None):
     endpoint = "/gtfs_ride_stops/list"
 
@@ -89,8 +112,9 @@ def get_scheduled_ride_stops(ride_id, stop_code=None):
 
     return get_data(endpoint, params)
 
-
-def find_scheduled_stop(ride_id, stop_code):
+# Find exactly one scheduled stop for the given ride and stop code.
+# Validate that the scheduled arrival time exists.
+# Return the complete stop record.def find_scheduled_stop(ride_id, stop_code):
     stops = get_scheduled_ride_stops(ride_id, stop_code)
 
     if len(stops) == 0:
@@ -106,6 +130,9 @@ def find_scheduled_stop(ride_id, stop_code):
 
     return stop
 
+# Retrieve reported SIRI rides matching the given line reference
+# and operator reference, within a five-minute window
+# before and after the scheduled departure time.
 def get_siri_rides(line_ref, operator_ref, departure_time):
     endpoint = "/siri_rides/list"
 
@@ -125,7 +152,9 @@ def get_siri_rides(line_ref, operator_ref, departure_time):
 
     return get_data(endpoint, params)
 
-
+# Find the SIRI ride corresponding to the scheduled GTFS ride
+# by matching the scheduled departure timestamp.
+# Validate the GTFS ride ID when the SIRI record provides one.
 def find_siri_ride(line_ref, operator_ref, scheduled_ride):
     departure_time = scheduled_ride["start_time"]
     target_time = datetime.fromisoformat(departure_time)
@@ -153,11 +182,17 @@ def find_siri_ride(line_ref, operator_ref, scheduled_ride):
 
     linked_id = siri_ride.get("gtfs_ride_id")
 
+    # here we are testing that the id is a match
     if linked_id is not None:
         if linked_id != scheduled_ride["id"]:
             raise ValueError("GTFS ride ID mismatch")
 
     return siri_ride
+
+# Retrieve all records from a paginated API endpoint
+# by repeatedly requesting pages of 100 records.
+# Continue until a page contains fewer than 100 records.
+# Return all collected records as a single list.
 def get_all_data(endpoint, params):
     results = []
     limit = 100
@@ -185,6 +220,7 @@ def get_all_data(endpoint, params):
 
     return results
 
+# Retrieve all SIRI stop records associated with a specific SIRI ride, using pagination.
 def get_siri_ride_stops(siri_ride_id):
     return get_all_data(
         "/siri_ride_stops/list",
@@ -193,7 +229,9 @@ def get_siri_ride_stops(siri_ride_id):
         }
     )
 
-
+# Find exactly one SIRI stop record matching the given
+# SIRI ride ID and stop code.
+# Raise an exception if the stop is missing or ambiguous.
 def find_siri_stop(siri_ride_id, stop_code):
     stops = get_siri_ride_stops(siri_ride_id)
 
@@ -207,6 +245,9 @@ def find_siri_stop(siri_ride_id, stop_code):
 
     return matching_stops[0]
 
+# Retrieve all reported vehicle location records
+# associated with a specific SIRI ride, using pagination.
+# These records can be used to estimate arrival times at stops.
 def get_vehicle_locations(siri_ride_id):
     return get_all_data(
         "/siri_vehicle_locations/list",
