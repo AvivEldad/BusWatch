@@ -1,7 +1,21 @@
+"""
+Arrival estimation and delay calculation module.
+
+Processes SIRI vehicle location records to estimate
+when a bus arrived at a specific stop.
+
+Uses the nearest valid GPS report as the preferred
+estimation method, with the first stop association
+as a fallback.
+
+Calculates the delay between the scheduled and
+estimated arrival times.
+"""
+
 from datetime import datetime
 
-
-def estimate_arrival(siri_stop, locations, max_distance=100):
+# Estimate when the bus reached the station
+def estimate_arrival(siri_stop, locations, max_distance=50):
     stop_id = siri_stop["id"]
 
     matching_locations = [
