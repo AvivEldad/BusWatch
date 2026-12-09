@@ -1,0 +1,10 @@
+name: hello
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - run: python3 -m pip install --upgrade pip
+      - run: pip install -r requirements.txt
+      - run: python3 -m unittest discover tests
