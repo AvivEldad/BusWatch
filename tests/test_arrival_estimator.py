@@ -74,14 +74,51 @@ class TestArrivalEstimator(unittest.TestCase):
                 "siri_ride_stop_id": 123,
                 "recorded_at_time":
                     "2026-12-01T13:08:19+00:00",
-                "distance_from_siri_ride_stop_meters": 57
+                "distance_from_siri_ride_stop_meters": 50
             }
         ]
 
         result = estimate_arrival(stop, locations)
 
         self.assertEqual(result["method"], "nearest_gps")
+    
+    
+    def test_nearest_gps_at_threshold(self):
+    stop = {
+        "id": 123,
+        "nearest_location": 2,
+        "nearest_location_distance": 50
+    }
 
+    locations = [
+        {
+            "id": 2,
+            "recorded_at_time": "2026-12-01T13:08:19+00:00"
+        }
+    ]
+
+    result = estimate_arrival(stop, locations)
+
+    self.assertEqual(result["method"], "nearest_gps")
+
+    def test_nearest_gps_above_threshold(self):
+        stop = {
+            "id": 123,
+            "nearest_location": 2,
+            "nearest_location_distance": 51,
+            "first_association": "2026-12-01T13:08:00+00:00"
+        }
+    
+        locations = [
+            {
+                "id": 2,
+                "recorded_at_time": "2026-12-01T13:08:19+00:00"
+            }
+        ]
+    
+        result = estimate_arrival(stop, locations)
+    
+        self.assertEqual(result["method"], "first_association")
 
 if __name__ == "__main__":
     unittest.main()
