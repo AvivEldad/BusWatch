@@ -2,6 +2,7 @@ name: busWatch CI
 
 on:
   push:
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -17,7 +18,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: 3.8
+          python-version: 3.12
       - name: Install dependencies
         run: |
           python3 -m pip install --upgrade pip
