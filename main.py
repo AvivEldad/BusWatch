@@ -1,3 +1,4 @@
+import argparse
 import logging
 import json
 import requests
@@ -23,7 +24,7 @@ def analyze_day(
     alternative,
     stop_code,
     ride_date,
-    departure_times=("14:00", "15:05")
+    departure_times=None
 ):
     route = find_route(
         line_number,
@@ -133,25 +134,99 @@ def format_result(result):
 
     return formatted
 
-if __name__ == "__main__":
+def parse_date(value):
+    """Validate the YYYY-MM-DD argument while keeping the existing string interface."""
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("Use a date in YYYY-MM-DD format")
+
+    if parsed.isoformat() != value:
+        raise argparse.ArgumentTypeError("Use a date in YYYY-MM-DD format")
+    return value
+
+
+def parse_departure_time(value):
+    """Validate an Israel-local departure time in 24-hour HH:MM format."""
+    try:
+        parsed = datetime.strptime(value, "%H:%M")
+    except ValueError:
+        raise argparse.ArgumentTypeError("Use a departure time in HH:MM format")
+
+    if parsed.strftime("%H:%M") != value:
+        raise argparse.ArgumentTypeError("Use a departure time in HH:MM format")
+    return value
+
+
+def positive_int(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("Expected a positive integer")
+
+    if number <= 0:
+        raise argparse.ArgumentTypeError("Expected a positive integer")
+    return number
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Analyze historical bus arrivals at a selected stop."
+    )
+    parser.add_argument("--line", dest="line_number", required=True,
+                        help="Public bus line number, e.g. 110")
+    parser.add_argument("--operator-ref", type=positive_int, required=True,
+                        help="Open Bus operator reference")
+    parser.add_argument("--direction", required=True, help="GTFS route direction")
+    parser.add_argument("--alternative", required=True, help="GTFS route alternative")
+    parser.add_argument("--stop-code", type=positive_int, required=True,
+                        help="GTFS stop code")
+    parser.add_argument("--start-date", type=parse_date, required=True,
+                        help="First service date (YYYY-MM-DD)")
+    parser.add_argument("--end-date", type=parse_date,
+                        help="Last service date, inclusive (defaults to start date)")
+
+    departures = parser.add_mutually_exclusive_group(required=True)
+    departures.add_argument(
+        "--departure-time", dest="departure_times", action="append",
+        type=parse_departure_time,
+        help="Scheduled departure from the route origin in Israel time (HH:MM); repeat for multiple",
+    )
+    departures.add_argument(
+        "--all-departures", action="store_true",
+        help="Analyze every scheduled departure for the selected route and dates",
+    )
+
+    args = parser.parse_args(argv)
+    if args.end_date is None:
+        args.end_date = args.start_date
+    if args.start_date > args.end_date:
+        parser.error("--end-date must be on or after --start-date")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s"
     )
 
     results = analyze_period(
-        start_date="2026-11-29",
-        end_date="2026-12-01",
-        line_number="110",
-        operator_ref=18,
-        direction="2",
-        alternative="0",
-        stop_code=102,
-        departure_times=["14:00", "15:05"]
+        start_date=args.start_date,
+        end_date=args.end_date,
+        line_number=args.line_number,
+        operator_ref=args.operator_ref,
+        direction=args.direction,
+        alternative=args.alternative,
+        stop_code=args.stop_code,
+        departure_times=args.departure_times
     )
 
-    display_results = [
-    format_result(result) for result in results
-]
-
+    display_results = [format_result(result) for result in results]
     print(json.dumps(display_results, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()
