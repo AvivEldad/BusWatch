@@ -115,6 +115,7 @@ def get_scheduled_ride_stops(ride_id, stop_code=None):
 # Find exactly one scheduled stop for the given ride and stop code.
 # Validate that the scheduled arrival time exists.
 # Return the complete stop record.def find_scheduled_stop(ride_id, stop_code):
+def find_scheduled_stop(ride_id, stop_code):
     stops = get_scheduled_ride_stops(ride_id, stop_code)
 
     if len(stops) == 0:
