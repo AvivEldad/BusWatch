@@ -12,6 +12,7 @@ from src.open_bus_client import (
 )
 
 from src.ride_analyzer import analyze_ride
+from src.cli_validation import non_empty_text
 
 
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
@@ -164,6 +165,8 @@ def parse_departure_time(value):
 
 
 def positive_int(value):
+    if not value.isascii() or not value.isdecimal():
+        raise argparse.ArgumentTypeError("Expected a positive integer")
     try:
         number = int(value)
     except ValueError:
@@ -178,12 +181,12 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Analyze historical bus arrivals at a selected stop."
     )
-    parser.add_argument("--line", dest="line_number", required=True,
+    parser.add_argument("--line", dest="line_number", type=non_empty_text, required=True,
                         help="Public bus line number, e.g. 110")
     parser.add_argument("--operator-ref", type=positive_int, required=True,
                         help="Open Bus operator reference")
-    parser.add_argument("--direction", required=True, help="GTFS route direction")
-    parser.add_argument("--alternative", required=True, help="GTFS route alternative")
+    parser.add_argument("--direction", type=non_empty_text, required=True, help="GTFS route direction")
+    parser.add_argument("--alternative", type=non_empty_text, required=True, help="GTFS route alternative")
     parser.add_argument("--stop-code", type=positive_int, required=True,
                         help="GTFS stop code")
     parser.add_argument("--start-date", type=parse_date, required=True,
