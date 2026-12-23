@@ -1,6 +1,7 @@
 """Unit tests for selecting the correct bus records and paging API results."""
 
 import unittest
+from datetime import date, datetime, timezone
 from unittest.mock import patch, call
 
 from src.open_bus_client import (
@@ -23,7 +24,7 @@ class TestOpenBusClient(unittest.TestCase):
             route,
         ]
 
-        self.assertEqual(find_route("110", "2026-12-01", 18, "2", "0"), route)
+        self.assertEqual(find_route("110", date(2026, 12, 1), 18, "2", "0"), route)
 
     @patch("src.open_bus_client.get_routes")
     def test_find_route_rejects_missing_or_ambiguous_matches(self, get_routes):
@@ -32,20 +33,20 @@ class TestOpenBusClient(unittest.TestCase):
             with self.subTest(routes=routes):
                 get_routes.return_value = routes
                 with self.assertRaises(ValueError):
-                    find_route("110", "2026-12-01", 18, "2", "0")
+                    find_route("110", date(2026, 12, 1), 18, "2", "0")
 
     @patch("src.open_bus_client.get_scheduled_ride_stops")
     def test_find_scheduled_stop_rejects_missing_ambiguous_or_untimed_stop(self, get_stops):
-        stop = {"arrival_time": "2026-12-01T13:07:28+00:00"}
+        stop = {"arrival_time": datetime.fromisoformat("2026-12-01T13:07:28+00:00")}
         for stops in ([], [stop, stop], [{"arrival_time": None}]):
             with self.subTest(stops=stops):
                 get_stops.return_value = stops
                 with self.assertRaises(ValueError):
                     find_scheduled_stop(21, 102)
 
-    @patch("src.open_bus_client.get_siri_rides")
+    @patch("src.open_bus_client.get_data")
     def test_find_siri_ride_matches_departure_across_timezones(self, get_rides):
-        scheduled = {"id": 21, "start_time": "2026-12-01T13:05:00+00:00"}
+        scheduled = {"id": 21, "start_time": datetime.fromisoformat("2026-12-01T13:05:00+00:00")}
         matching = {
             "id": 30, "gtfs_ride_id": 21,
             "scheduled_start_time": "2026-12-01T15:05:00+02:00",
@@ -55,11 +56,15 @@ class TestOpenBusClient(unittest.TestCase):
             matching,
         ]
 
-        self.assertEqual(find_siri_ride(11177, 18, scheduled), matching)
+        result = find_siri_ride(11177, 18, scheduled)
+        self.assertEqual(result["id"], matching["id"])
+        self.assertEqual(result["scheduled_start_time"], scheduled["start_time"])
+        self.assertIs(result["scheduled_start_time"].tzinfo, timezone.utc)
+        self.assertEqual(matching["scheduled_start_time"], "2026-12-01T15:05:00+02:00")
 
     @patch("src.open_bus_client.get_siri_rides")
     def test_find_siri_ride_rejects_wrong_gtfs_link(self, get_rides):
-        scheduled = {"id": 21, "start_time": "2026-12-01T13:05:00+00:00"}
+        scheduled = {"id": 21, "start_time": datetime.fromisoformat("2026-12-01T13:05:00+00:00")}
         get_rides.return_value = [
             {"id": 30, "gtfs_ride_id": 22, "scheduled_start_time": scheduled["start_time"]},
         ]

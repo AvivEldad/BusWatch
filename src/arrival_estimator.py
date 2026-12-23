@@ -13,9 +13,18 @@ estimated arrival times.
 """
 
 from datetime import datetime
+from typing import Any, TypedDict
+
+
+class ArrivalEstimate(TypedDict):
+    arrival: datetime | None
+    method: str
+    first_association: datetime | None
+    nearest_arrival: datetime | None
 
 # Estimate when the bus reached the station
-def estimate_arrival(siri_stop, locations, max_distance=50):
+def estimate_arrival(siri_stop: dict[str, Any], locations: list[dict[str, Any]],
+                     max_distance: float = 50) -> ArrivalEstimate:
     stop_id = siri_stop["id"]
 
     matching_locations = [
@@ -26,7 +35,7 @@ def estimate_arrival(siri_stop, locations, max_distance=50):
 
     first_association = min(
         (
-            datetime.fromisoformat(location["recorded_at_time"])
+            location["recorded_at_time"]
             for location in matching_locations
         ),
         default=None
@@ -52,9 +61,7 @@ def estimate_arrival(siri_stop, locations, max_distance=50):
         )
 
         if distance is not None and 0 <= distance <= max_distance:
-            nearest_arrival = datetime.fromisoformat(
-                nearest_location["recorded_at_time"]
-            )
+            nearest_arrival = nearest_location["recorded_at_time"]
 
     if nearest_arrival is not None:
         arrival = nearest_arrival
@@ -76,12 +83,10 @@ def estimate_arrival(siri_stop, locations, max_distance=50):
     }
 
 
-def calculate_delay(scheduled_arrival, estimated_arrival):
+def calculate_delay(scheduled_arrival: datetime, estimated_arrival: datetime | None) -> int | None:
     if estimated_arrival is None:
         return None
 
-    scheduled = datetime.fromisoformat(scheduled_arrival)
-
     return int(
-        (estimated_arrival - scheduled).total_seconds()
+        (estimated_arrival - scheduled_arrival).total_seconds()
     )

@@ -3,7 +3,9 @@ import logging
 import json
 import requests
 
-from datetime import date, datetime, timedelta
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from src.open_bus_client import (
@@ -18,14 +20,14 @@ ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
 
 
 def analyze_day(
-    line_number,
-    operator_ref,
-    direction,
-    alternative,
-    stop_code,
-    ride_date,
-    departure_times=None
-):
+    line_number: str,
+    operator_ref: int,
+    direction: str,
+    alternative: str,
+    stop_code: int,
+    ride_date: date,
+    departure_times: Sequence[time] | None = None,
+) -> list[dict[str, Any]]:
     route = find_route(
         line_number,
         ride_date,
@@ -43,11 +45,8 @@ def analyze_day(
         if not ride.get("start_time"):
             continue
 
-        start_time = datetime.fromisoformat(
-            ride["start_time"]
-        ).astimezone(ISRAEL_TZ)
-
-        local_time = start_time.strftime("%H:%M")
+        start_time = ride["start_time"].astimezone(ISRAEL_TZ)
+        local_time = start_time.time().replace(second=0, microsecond=0)
         available_times.add(local_time)
 
         if departure_times is not None:
@@ -63,16 +62,26 @@ def analyze_day(
         for missing_time in sorted(missing_times):
             logging.warning(
                 "No scheduled ride at %s on %s",
-                missing_time,
+                missing_time.strftime("%H:%M"),
                 ride_date
             )
 
     return results
 
 
-def analyze_period(start_date, end_date, **filters):
-    current_date = date.fromisoformat(start_date)
-    last_date = date.fromisoformat(end_date)
+def analyze_period(
+    start_date: date,
+    end_date: date,
+    *,
+    line_number: str,
+    operator_ref: int,
+    direction: str,
+    alternative: str,
+    stop_code: int,
+    departure_times: Sequence[time] | None = None,
+) -> list[dict[str, Any]]:
+    current_date = start_date
+    last_date = end_date
 
     if current_date > last_date:
         raise ValueError("Invalid date range")
@@ -84,8 +93,13 @@ def analyze_period(start_date, end_date, **filters):
 
         try:
             daily_results = analyze_day(
-                ride_date=current_date.isoformat(),
-                **filters
+                ride_date=current_date,
+                line_number=line_number,
+                operator_ref=operator_ref,
+                direction=direction,
+                alternative=alternative,
+                stop_code=stop_code,
+                departure_times=departure_times,
             )
 
             if not daily_results:
@@ -101,41 +115,34 @@ def analyze_period(start_date, end_date, **filters):
             )
 
             results.append({
-                "date": current_date.isoformat(),
+                "date": current_date,
                 "status": "day_unavailable",
                 "error": str(error)
             })
 
+        if current_date == last_date:
+            break
         current_date += timedelta(days=1)
 
     return results
 
-def format_result(result):
-    formatted = result.copy()
-
-    time_fields = [
-        "scheduled_departure",
-        "scheduled_arrival",
-        "estimated_arrival",
-        "first_association",
-        "nearest_arrival"
-    ]
-
-    for field in time_fields:
-        value = formatted.get(field)
-
-        if value is not None:
-            if isinstance(value, str):
-                value = datetime.fromisoformat(value)
-
-            formatted[field] = (
-                value.astimezone(ISRAEL_TZ).isoformat()
-            )
-
+def format_result(result: dict[str, Any]) -> dict[str, Any]:
+    """Serialize calendar values and render UTC timestamps in Israel time."""
+    formatted = {}
+    for key, value in result.items():
+        if isinstance(value, datetime):
+            if value.utcoffset() is None:
+                raise ValueError(f"Expected a timezone-aware datetime for {key}")
+            value = value.astimezone(ISRAEL_TZ).isoformat()
+        elif isinstance(value, (date, time)):
+            value = value.isoformat()
+        formatted[key] = value
     return formatted
 
-def parse_date(value):
-    """Validate the YYYY-MM-DD argument while keeping the existing string interface."""
+
+
+def parse_date(value: str) -> date:
+    """Parse a calendar date in strict YYYY-MM-DD format."""
     try:
         parsed = date.fromisoformat(value)
     except ValueError:
@@ -143,10 +150,10 @@ def parse_date(value):
 
     if parsed.isoformat() != value:
         raise argparse.ArgumentTypeError("Use a date in YYYY-MM-DD format")
-    return value
+    return parsed
 
 
-def parse_departure_time(value):
+def parse_departure_time(value: str) -> time:
     """Validate an Israel-local departure time in 24-hour HH:MM format."""
     try:
         parsed = datetime.strptime(value, "%H:%M")
@@ -155,7 +162,7 @@ def parse_departure_time(value):
 
     if parsed.strftime("%H:%M") != value:
         raise argparse.ArgumentTypeError("Use a departure time in HH:MM format")
-    return value
+    return parsed.time()
 
 
 def positive_int(value):
@@ -169,7 +176,7 @@ def positive_int(value):
     return number
 
 
-def parse_args(argv=None):
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Analyze historical bus arrivals at a selected stop."
     )
@@ -205,7 +212,7 @@ def parse_args(argv=None):
     return args
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> None:
     args = parse_args(argv)
 
     logging.basicConfig(
@@ -225,7 +232,7 @@ def main(argv=None):
     )
 
     display_results = [format_result(result) for result in results]
-    print(json.dumps(display_results, indent=2, default=str))
+    print(json.dumps(display_results, indent=2))
 
 
 if __name__ == "__main__":
