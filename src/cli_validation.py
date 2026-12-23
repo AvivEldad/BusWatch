@@ -3,7 +3,7 @@
 import argparse
 
 
-def non_empty_text(value: str) -> str:
+def non_empty_text(value: str):
     """Keep identifiers as text (including leading zeros), rejecting blanks."""
     cleaned = value.strip()
     if not cleaned:
