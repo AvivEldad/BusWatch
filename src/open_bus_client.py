@@ -9,9 +9,37 @@ ride matching and stop identification.
 """
 
 import requests
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 BASE_URL = "https://open-bus-stride-api.hasadna.org.il"
+
+def _normalize_timestamps(records, *fields):
+    """Decode timestamp fields at the API boundary, preserving nulls.
+
+    Reject naive timestamps rather than interpreting them in the host timezone.
+    Return new records so the raw JSON payload is not modified.
+    """
+    if not isinstance(records, list):
+        raise ValueError("Unexpected API response")
+    normalized = []
+    for record in records:
+        if not isinstance(record, dict):
+            raise ValueError("Unexpected API record")
+        item = record.copy()
+        for field in fields:
+            value = item.get(field)
+            if value is None:
+                continue
+            try:
+                timestamp = datetime.fromisoformat(value)
+                if timestamp.utcoffset() is None:
+                    raise ValueError("timezone offset required")
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid API timestamp for {field}: {value!r}") from error
+            item[field] = timestamp.astimezone(timezone.utc)
+        normalized.append(item)
+    return normalized
+
 
 # Send a GET request to the specified API endpoint
 # with the provided parameters and return the decoded JSON response.
@@ -30,13 +58,13 @@ def get_data(endpoint, params):
 # Retrieve all GTFS routes matching the given line number
 # on a specific date, including different operators,
 # directions and route alternatives.
-def get_routes(line_number, date):
+def get_routes(line_number, ride_date):
     endpoint = "/gtfs_routes/list"
 
     params = {
         "route_short_name": line_number,
-        "date_from": date,
-        "date_to": date,
+        "date_from": ride_date.isoformat(),
+        "date_to": ride_date.isoformat(),
         "limit": 100
     }
 
@@ -45,8 +73,8 @@ def get_routes(line_number, date):
 # Find exactly one GTFS route matching the line number,
 # date, operator, direction and route alternative.
 # Raise an exception if no unique match exists.
-def find_route(line_number, date, operator_ref, direction, alternative):
-    routes = get_routes(line_number, date)
+def find_route(line_number, ride_date, operator_ref, direction, alternative):
+    routes = get_routes(line_number, ride_date)
 
     matching_routes = [
         route for route in routes
@@ -72,7 +100,7 @@ def get_scheduled_rides(route_id):
         "limit": 1000
     }
 
-    return get_data(endpoint, params)
+    return _normalize_timestamps(get_data(endpoint, params), "start_time")
 
 # Find exactly one scheduled ride for the given route ID
 # and scheduled departure timestamp.
@@ -80,12 +108,10 @@ def get_scheduled_rides(route_id):
 def find_scheduled_ride(route_id, departure_time):
     rides = get_scheduled_rides(route_id)
 
-    target_time = datetime.fromisoformat(departure_time)
-
     matching_rides = [
         ride for ride in rides
-        if ride["start_time"] is not None
-        and datetime.fromisoformat(ride["start_time"]) == target_time
+        if ride.get("start_time") is not None
+        and ride["start_time"] == departure_time
     ]
 
     if len(matching_rides) == 0:
@@ -110,11 +136,11 @@ def get_scheduled_ride_stops(ride_id, stop_code=None):
     if stop_code is not None:
         params["gtfs_stop__code"] = stop_code
 
-    return get_data(endpoint, params)
+    return _normalize_timestamps(get_data(endpoint, params), "arrival_time", "departure_time")
 
 # Find exactly one scheduled stop for the given ride and stop code.
 # Validate that the scheduled arrival time exists.
-# Return the complete stop record.def find_scheduled_stop(ride_id, stop_code):
+# Return the complete stop record.
 def find_scheduled_stop(ride_id, stop_code):
     stops = get_scheduled_ride_stops(ride_id, stop_code)
 
@@ -137,7 +163,7 @@ def find_scheduled_stop(ride_id, stop_code):
 def get_siri_rides(line_ref, operator_ref, departure_time):
     endpoint = "/siri_rides/list"
 
-    target_time = datetime.fromisoformat(departure_time)
+    target_time = departure_time.astimezone(timezone.utc)
 
     params = {
         "siri_route__line_refs": str(line_ref),
@@ -151,14 +177,13 @@ def get_siri_rides(line_ref, operator_ref, departure_time):
         "limit": 100
     }
 
-    return get_data(endpoint, params)
+    return _normalize_timestamps(get_data(endpoint, params), "scheduled_start_time")
 
 # Find the SIRI ride corresponding to the scheduled GTFS ride
 # by matching the scheduled departure timestamp.
 # Validate the GTFS ride ID when the SIRI record provides one.
 def find_siri_ride(line_ref, operator_ref, scheduled_ride):
     departure_time = scheduled_ride["start_time"]
-    target_time = datetime.fromisoformat(departure_time)
 
     siri_rides = get_siri_rides(
         line_ref,
@@ -168,9 +193,7 @@ def find_siri_ride(line_ref, operator_ref, scheduled_ride):
 
     matching_rides = [
         ride for ride in siri_rides
-        if datetime.fromisoformat(
-            ride["scheduled_start_time"]
-        ) == target_time
+        if ride.get("scheduled_start_time") == departure_time
     ]
 
     if len(matching_rides) == 0:
@@ -250,9 +273,7 @@ def find_siri_stop(siri_ride_id, stop_code):
 # associated with a specific SIRI ride, using pagination.
 # These records can be used to estimate arrival times at stops.
 def get_vehicle_locations(siri_ride_id):
-    return get_all_data(
-        "/siri_vehicle_locations/list",
-        {
-            "siri_rides__ids": str(siri_ride_id)
-        }
+    return _normalize_timestamps(
+        get_all_data("/siri_vehicle_locations/list", {"siri_rides__ids": str(siri_ride_id)}),
+        "recorded_at_time",
     )

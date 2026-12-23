@@ -1,7 +1,7 @@
 """Exercise the collector with different synthetic routes at the HTTP boundary."""
 
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from unittest.mock import Mock, patch
 
 import requests
@@ -167,8 +167,8 @@ class TestCollectionScenarios(unittest.TestCase):
             results = analyze_day(
                 line_number=s["line"], operator_ref=s["operator"],
                 direction=s["direction"], alternative=s["alternative"],
-                stop_code=s["stop"], ride_date=s["date"],
-                departure_times=[s["departure"]],
+                stop_code=s["stop"], ride_date=date.fromisoformat(s["date"]),
+                departure_times=[time.fromisoformat(s["departure"])],
             )
 
         self.assertEqual(len(results), 1)
@@ -179,8 +179,8 @@ class TestCollectionScenarios(unittest.TestCase):
         self.assertEqual(result["gtfs_ride_id"], s["ride_id"])
         self.assertEqual(result["siri_ride_id"], s["siri_id"])
         self.assertEqual(result["stop_code"], s["stop"])
-        self.assertEqual(result["scheduled_departure"], s["start"])
-        self.assertEqual(result["scheduled_arrival"], s["scheduled"])
+        self.assertEqual(result["scheduled_departure"], start)
+        self.assertEqual(result["scheduled_arrival"], datetime.fromisoformat(s["scheduled"]))
         self.assertEqual(result["estimated_arrival"], observed)
         self.assertEqual(result["delay_seconds"], s["delay"])
         self.assertEqual(result["method"], "nearest_gps")
