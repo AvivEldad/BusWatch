@@ -159,7 +159,7 @@ def parse_departure_time(value):
     return value
 
 
-def positive_int(value: str):
+def positive_int(value):
     if not value.isascii() or not value.isdecimal():
         raise argparse.ArgumentTypeError("Expected a positive integer")
     try:
