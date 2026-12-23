@@ -13,7 +13,6 @@ import logging
 import requests
 
 from src.open_bus_client import (
-    Record,
     find_scheduled_stop,
     find_siri_ride,
     find_siri_stop,
@@ -28,7 +27,7 @@ from src.arrival_estimator import (
 logger = logging.getLogger(__name__)
 
 
-def analyze_ride(route: Record, ride: Record, stop_code: int):
+def analyze_ride(route, ride, stop_code):
     result = {
         "line_number": route["route_short_name"],
         "operator_ref": route["operator_ref"],

@@ -12,13 +12,8 @@ Calculates the delay between the scheduled and
 estimated arrival times.
 """
 
-from datetime import datetime
-from typing import Any
-
-
 # Estimate when the bus reached the station
-def estimate_arrival(siri_stop: dict[str, Any], locations: list[dict[str, Any]],
-                     max_distance: float = 50):
+def estimate_arrival(siri_stop, locations, max_distance=50):
     stop_id = siri_stop["id"]
 
     matching_locations = [
@@ -77,7 +72,7 @@ def estimate_arrival(siri_stop: dict[str, Any], locations: list[dict[str, Any]],
     }
 
 
-def calculate_delay(scheduled_arrival: datetime, estimated_arrival: datetime | None):
+def calculate_delay(scheduled_arrival, estimated_arrival):
     if estimated_arrival is None:
         return None
 

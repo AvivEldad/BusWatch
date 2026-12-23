@@ -3,9 +3,7 @@ import logging
 import json
 import requests
 
-from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
-from typing import Any
 from zoneinfo import ZoneInfo
 
 from src.open_bus_client import (
@@ -20,13 +18,13 @@ ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
 
 
 def analyze_day(
-    line_number: str,
-    operator_ref: int,
-    direction: str,
-    alternative: str,
-    stop_code: int,
-    ride_date: date,
-    departure_times: Sequence[time] | None = None,
+    line_number,
+    operator_ref,
+    direction,
+    alternative,
+    stop_code,
+    ride_date,
+    departure_times=None,
 ):
     route = find_route(
         line_number,
@@ -70,15 +68,15 @@ def analyze_day(
 
 
 def analyze_period(
-    start_date: date,
-    end_date: date,
+    start_date,
+    end_date,
     *,
-    line_number: str,
-    operator_ref: int,
-    direction: str,
-    alternative: str,
-    stop_code: int,
-    departure_times: Sequence[time] | None = None,
+    line_number,
+    operator_ref,
+    direction,
+    alternative,
+    stop_code,
+    departure_times=None,
 ):
     current_date = start_date
     last_date = end_date
@@ -126,7 +124,7 @@ def analyze_period(
 
     return results
 
-def format_result(result: dict[str, Any]):
+def format_result(result):
     """Serialize calendar values and render UTC timestamps in Israel time."""
     formatted = {}
     for key, value in result.items():
@@ -141,7 +139,7 @@ def format_result(result: dict[str, Any]):
 
 
 
-def parse_date(value: str):
+def parse_date(value):
     """Parse a calendar date in strict YYYY-MM-DD format."""
     try:
         parsed = date.fromisoformat(value)
@@ -153,7 +151,7 @@ def parse_date(value: str):
     return parsed
 
 
-def parse_departure_time(value: str):
+def parse_departure_time(value):
     """Validate an Israel-local departure time in 24-hour HH:MM format."""
     try:
         parsed = datetime.strptime(value, "%H:%M")
@@ -176,7 +174,7 @@ def positive_int(value):
     return number
 
 
-def parse_args(argv: Sequence[str] | None = None):
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Analyze historical bus arrivals at a selected stop."
     )
@@ -212,7 +210,7 @@ def parse_args(argv: Sequence[str] | None = None):
     return args
 
 
-def main(argv: Sequence[str] | None = None):
+def main(argv=None):
     args = parse_args(argv)
 
     logging.basicConfig(
