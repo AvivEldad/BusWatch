@@ -28,7 +28,7 @@ from src.arrival_estimator import (
 logger = logging.getLogger(__name__)
 
 
-def analyze_ride(route: Record, ride: Record, stop_code: int) -> Record:
+def analyze_ride(route: Record, ride: Record, stop_code: int):
     result = {
         "line_number": route["route_short_name"],
         "operator_ref": route["operator_ref"],

@@ -17,7 +17,7 @@ BASE_URL = "https://open-bus-stride-api.hasadna.org.il"
 Record = dict[str, Any]
 
 
-def _normalize_timestamps(records: list[Record], *fields: str) -> list[Record]:
+def _normalize_timestamps(records: list[Record], *fields: str):
     """Decode timestamp fields at the API boundary, preserving nulls.
 
     Reject naive timestamps rather than interpreting them in the host timezone.
@@ -48,7 +48,7 @@ def _normalize_timestamps(records: list[Record], *fields: str) -> list[Record]:
 # Send a GET request to the specified API endpoint
 # with the provided parameters and return the decoded JSON response.
 # Raise an exception if the HTTP request fails.
-def get_data(endpoint: str, params: Record) -> Any:
+def get_data(endpoint: str, params: Record):
     response = requests.get(
         f"{BASE_URL}{endpoint}",
         params=params,
@@ -62,7 +62,7 @@ def get_data(endpoint: str, params: Record) -> Any:
 # Retrieve all GTFS routes matching the given line number
 # on a specific date, including different operators,
 # directions and route alternatives.
-def get_routes(line_number: str, ride_date: date) -> list[Record]:
+def get_routes(line_number: str, ride_date: date):
     endpoint = "/gtfs_routes/list"
 
     params = {
@@ -78,7 +78,7 @@ def get_routes(line_number: str, ride_date: date) -> list[Record]:
 # date, operator, direction and route alternative.
 # Raise an exception if no unique match exists.
 def find_route(line_number: str, ride_date: date, operator_ref: int,
-               direction: str, alternative: str) -> Record:
+               direction: str, alternative: str):
     routes = get_routes(line_number, ride_date)
 
     matching_routes = [
@@ -97,7 +97,7 @@ def find_route(line_number: str, ride_date: date, operator_ref: int,
     return matching_routes[0]
 
 # Retrieve the scheduled GTFS rides for a specific route ID
-def get_scheduled_rides(route_id: int) -> list[Record]:
+def get_scheduled_rides(route_id: int):
     endpoint = "/gtfs_rides/list"
 
     params = {
@@ -110,7 +110,7 @@ def get_scheduled_rides(route_id: int) -> list[Record]:
 # Find exactly one scheduled ride for the given route ID
 # and scheduled departure timestamp.
 # Raise an exception if no unique match exists.
-def find_scheduled_ride(route_id: int, departure_time: datetime) -> Record:
+def find_scheduled_ride(route_id: int, departure_time: datetime):
     rides = get_scheduled_rides(route_id)
 
     matching_rides = [
@@ -130,7 +130,7 @@ def find_scheduled_ride(route_id: int, departure_time: datetime) -> Record:
 # Retrieve scheduled GTFS stop records for a specific ride.
 # If a stop code is provided, filter the results by that stop.
 # Otherwise, retrieve the ride's stops, up to 100 results.
-def get_scheduled_ride_stops(ride_id: int, stop_code: int | None = None) -> list[Record]:
+def get_scheduled_ride_stops(ride_id: int, stop_code: int | None = None):
     endpoint = "/gtfs_ride_stops/list"
 
     params = {
@@ -146,7 +146,7 @@ def get_scheduled_ride_stops(ride_id: int, stop_code: int | None = None) -> list
 # Find exactly one scheduled stop for the given ride and stop code.
 # Validate that the scheduled arrival time exists.
 # Return the complete stop record.
-def find_scheduled_stop(ride_id: int, stop_code: int) -> Record:
+def find_scheduled_stop(ride_id: int, stop_code: int):
     stops = get_scheduled_ride_stops(ride_id, stop_code)
 
     if len(stops) == 0:
@@ -165,7 +165,7 @@ def find_scheduled_stop(ride_id: int, stop_code: int) -> Record:
 # Retrieve reported SIRI rides matching the given line reference
 # and operator reference, within a five-minute window
 # before and after the scheduled departure time.
-def get_siri_rides(line_ref: int, operator_ref: int, departure_time: datetime) -> list[Record]:
+def get_siri_rides(line_ref: int, operator_ref: int, departure_time: datetime):
     endpoint = "/siri_rides/list"
 
     target_time = departure_time.astimezone(timezone.utc)
@@ -187,7 +187,7 @@ def get_siri_rides(line_ref: int, operator_ref: int, departure_time: datetime) -
 # Find the SIRI ride corresponding to the scheduled GTFS ride
 # by matching the scheduled departure timestamp.
 # Validate the GTFS ride ID when the SIRI record provides one.
-def find_siri_ride(line_ref: int, operator_ref: int, scheduled_ride: Record) -> Record:
+def find_siri_ride(line_ref: int, operator_ref: int, scheduled_ride: Record):
     departure_time = scheduled_ride["start_time"]
 
     siri_rides = get_siri_rides(
@@ -222,7 +222,7 @@ def find_siri_ride(line_ref: int, operator_ref: int, scheduled_ride: Record) -> 
 # by repeatedly requesting pages of 100 records.
 # Continue until a page contains fewer than 100 records.
 # Return all collected records as a single list.
-def get_all_data(endpoint: str, params: Record) -> list[Record]:
+def get_all_data(endpoint: str, params: Record):
     results = []
     limit = 100
     offset = 0
@@ -250,7 +250,7 @@ def get_all_data(endpoint: str, params: Record) -> list[Record]:
     return results
 
 # Retrieve all SIRI stop records associated with a specific SIRI ride, using pagination.
-def get_siri_ride_stops(siri_ride_id: int) -> list[Record]:
+def get_siri_ride_stops(siri_ride_id: int):
     return get_all_data(
         "/siri_ride_stops/list",
         {
@@ -261,7 +261,7 @@ def get_siri_ride_stops(siri_ride_id: int) -> list[Record]:
 # Find exactly one SIRI stop record matching the given
 # SIRI ride ID and stop code.
 # Raise an exception if the stop is missing or ambiguous.
-def find_siri_stop(siri_ride_id: int, stop_code: int) -> Record:
+def find_siri_stop(siri_ride_id: int, stop_code: int):
     stops = get_siri_ride_stops(siri_ride_id)
 
     matching_stops = [
@@ -277,7 +277,7 @@ def find_siri_stop(siri_ride_id: int, stop_code: int) -> Record:
 # Retrieve all reported vehicle location records
 # associated with a specific SIRI ride, using pagination.
 # These records can be used to estimate arrival times at stops.
-def get_vehicle_locations(siri_ride_id: int) -> list[Record]:
+def get_vehicle_locations(siri_ride_id: int):
     return _normalize_timestamps(
         get_all_data("/siri_vehicle_locations/list", {"siri_rides__ids": str(siri_ride_id)}),
         "recorded_at_time",

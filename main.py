@@ -27,7 +27,7 @@ def analyze_day(
     stop_code: int,
     ride_date: date,
     departure_times: Sequence[time] | None = None,
-) -> list[dict[str, Any]]:
+):
     route = find_route(
         line_number,
         ride_date,
@@ -79,7 +79,7 @@ def analyze_period(
     alternative: str,
     stop_code: int,
     departure_times: Sequence[time] | None = None,
-) -> list[dict[str, Any]]:
+):
     current_date = start_date
     last_date = end_date
 
@@ -126,7 +126,7 @@ def analyze_period(
 
     return results
 
-def format_result(result: dict[str, Any]) -> dict[str, Any]:
+def format_result(result: dict[str, Any]):
     """Serialize calendar values and render UTC timestamps in Israel time."""
     formatted = {}
     for key, value in result.items():
@@ -141,7 +141,7 @@ def format_result(result: dict[str, Any]) -> dict[str, Any]:
 
 
 
-def parse_date(value: str) -> date:
+def parse_date(value: str):
     """Parse a calendar date in strict YYYY-MM-DD format."""
     try:
         parsed = date.fromisoformat(value)
@@ -153,7 +153,7 @@ def parse_date(value: str) -> date:
     return parsed
 
 
-def parse_departure_time(value: str) -> time:
+def parse_departure_time(value: str):
     """Validate an Israel-local departure time in 24-hour HH:MM format."""
     try:
         parsed = datetime.strptime(value, "%H:%M")
@@ -176,7 +176,7 @@ def positive_int(value):
     return number
 
 
-def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+def parse_args(argv: Sequence[str] | None = None):
     parser = argparse.ArgumentParser(
         description="Analyze historical bus arrivals at a selected stop."
     )
@@ -212,7 +212,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(argv: Sequence[str] | None = None):
     args = parse_args(argv)
 
     logging.basicConfig(
