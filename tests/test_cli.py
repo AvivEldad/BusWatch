@@ -3,6 +3,7 @@
 import io
 import json
 import unittest
+from datetime import date, datetime, time
 from contextlib import redirect_stdout, redirect_stderr
 from unittest.mock import patch
 
@@ -24,7 +25,7 @@ class TestCLI(unittest.TestCase):
     def test_main_forwards_configured_inputs_and_prints_json(self, analyze_period):
         analyze_period.return_value = [
             {"line_number": "480", "stop_code": 250,
-             "scheduled_arrival": "2026-07-01T05:10:00+00:00",
+             "scheduled_arrival": datetime.fromisoformat("2026-07-01T05:10:00+00:00"),
              "delay_seconds": -120, "status": "estimated"},
         ]
         output = io.StringIO()
@@ -36,9 +37,9 @@ class TestCLI(unittest.TestCase):
             ])
 
         analyze_period.assert_called_once_with(
-            start_date="2026-07-01", end_date="2026-07-03",
+            start_date=date(2026, 7, 1), end_date=date(2026, 7, 3),
             line_number="480", operator_ref=3, direction="1", alternative="2",
-            stop_code=250, departure_times=["08:00", "09:15"],
+            stop_code=250, departure_times=[time(8), time(9, 15)],
         )
         result, = json.loads(output.getvalue())
         self.assertEqual(result["delay_seconds"], -120)
@@ -50,7 +51,7 @@ class TestCLI(unittest.TestCase):
             main(self.base_args + ["--all-departures"])
 
         analyze_period.assert_called_once_with(
-            start_date="2026-07-01", end_date="2026-07-01",
+            start_date=date(2026, 7, 1), end_date=date(2026, 7, 1),
             line_number="480", operator_ref=3, direction="1", alternative="2",
             stop_code=250, departure_times=None,
         )
@@ -64,7 +65,7 @@ class TestCLI(unittest.TestCase):
         ])
         self.assertEqual(args.line_number, "4A")
         self.assertEqual(args.alternative, "00")
-        self.assertEqual(args.departure_times, ["15:05"])
+        self.assertEqual(args.departure_times, [time(15, 5)])
 
     @patch("main.analyze_period")
     def test_invalid_inputs_fail_before_analysis(self, analyze_period):

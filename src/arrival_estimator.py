@@ -12,8 +12,6 @@ Calculates the delay between the scheduled and
 estimated arrival times.
 """
 
-from datetime import datetime
-
 # Estimate when the bus reached the station
 def estimate_arrival(siri_stop, locations, max_distance=50):
     stop_id = siri_stop["id"]
@@ -26,7 +24,7 @@ def estimate_arrival(siri_stop, locations, max_distance=50):
 
     first_association = min(
         (
-            datetime.fromisoformat(location["recorded_at_time"])
+            location["recorded_at_time"]
             for location in matching_locations
         ),
         default=None
@@ -52,9 +50,7 @@ def estimate_arrival(siri_stop, locations, max_distance=50):
         )
 
         if distance is not None and 0 <= distance <= max_distance:
-            nearest_arrival = datetime.fromisoformat(
-                nearest_location["recorded_at_time"]
-            )
+            nearest_arrival = nearest_location["recorded_at_time"]
 
     if nearest_arrival is not None:
         arrival = nearest_arrival
@@ -80,8 +76,6 @@ def calculate_delay(scheduled_arrival, estimated_arrival):
     if estimated_arrival is None:
         return None
 
-    scheduled = datetime.fromisoformat(scheduled_arrival)
-
     return int(
-        (estimated_arrival - scheduled).total_seconds()
+        (estimated_arrival - scheduled_arrival).total_seconds()
     )

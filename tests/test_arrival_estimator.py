@@ -14,12 +14,12 @@ class TestArrivalEstimator(unittest.TestCase):
             {
                 "id": 1,
                 "siri_ride_stop_id": 123,
-                "recorded_at_time": "2026-12-01T13:09:07+00:00",
+                "recorded_at_time": datetime.fromisoformat("2026-12-01T13:09:07+00:00"),
             },
             {
                 "id": 2,
                 "siri_ride_stop_id": 123,
-                "recorded_at_time": "2026-12-01T13:08:19+00:00",
+                "recorded_at_time": datetime.fromisoformat("2026-12-01T13:08:19+00:00"),
             },
         ]
 
@@ -32,7 +32,7 @@ class TestArrivalEstimator(unittest.TestCase):
         )
 
     def test_delay_calculation(self):
-        scheduled = "2026-12-01T13:07:28+00:00"
+        scheduled = datetime.fromisoformat("2026-12-01T13:07:28+00:00")
 
         estimated = datetime.fromisoformat("2026-12-01T13:08:19+00:00")
 
@@ -51,7 +51,7 @@ class TestArrivalEstimator(unittest.TestCase):
             {
                 "id": 2,
                 "siri_ride_stop_id": 123,
-                "recorded_at_time": "2026-12-01T13:08:19+00:00",
+                "recorded_at_time": datetime.fromisoformat("2026-12-01T13:08:19+00:00"),
                 "distance_from_siri_ride_stop_meters": 50,
             }
         ]
@@ -66,7 +66,7 @@ class TestArrivalEstimator(unittest.TestCase):
             {
                 "id": 2,
                 "siri_ride_stop_id": 123,
-                "recorded_at_time": "2026-12-01T13:08:19+00:00",
+                "recorded_at_time": datetime.fromisoformat("2026-12-01T13:08:19+00:00"),
                 "distance_from_siri_ride_stop_meters": 50,
             }
         ]
@@ -81,12 +81,12 @@ class TestArrivalEstimator(unittest.TestCase):
             {
                 "id": 1,
                 "siri_ride_stop_id": 123,
-                "recorded_at_time": "2026-12-01T13:08:00+00:00",
+                "recorded_at_time": datetime.fromisoformat("2026-12-01T13:08:00+00:00"),
             },
             {
                 "id": 2,
                 "siri_ride_stop_id": 123,
-                "recorded_at_time": "2026-12-01T13:08:19+00:00",
+                "recorded_at_time": datetime.fromisoformat("2026-12-01T13:08:19+00:00"),
                 "distance_from_siri_ride_stop_meters": 51,
             },
         ]
