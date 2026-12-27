@@ -1,0 +1,12 @@
+line = "110"
+operator_ref = 18
+direction = "2"
+alternative = "0"
+stop_code = 102
+
+start_date = 2026-11-29
+end_date = 2026-12-01  # Inclusive. Omit for a single day.
+
+# Scheduled departures from the route origin in Israel time.
+# To include every departure, replace departure_times with all_departures = true.
+departure_times = ["14:00", "15:05"]
