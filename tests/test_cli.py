@@ -5,12 +5,32 @@ import json
 import unittest
 from datetime import date, datetime, time
 from contextlib import redirect_stdout, redirect_stderr
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 from main import main, parse_args
 
 
 class TestCLI(unittest.TestCase):
+    @patch("main.analyze_period", return_value=[])
+    def test_no_arguments_loads_toml(self, analyze_period):
+        config = b"""
+line = "4A"
+operator_ref = 18
+direction = "2"
+alternative = "00"
+stop_code = 102
+start_date = 2026-12-01
+departure_times = ["08:00", "09:30"]
+"""
+        with patch("main.CONFIG_PATH") as path, redirect_stdout(io.StringIO()):
+            path.open = mock_open(read_data=config)
+            main([])
+        analyze_period.assert_called_once_with(
+            line_number="4A", operator_ref=18, direction="2", alternative="00",
+            stop_code=102, start_date=date(2026, 12, 1), end_date=date(2026, 12, 1),
+            departure_times=[time(8), time(9, 30)],
+        )
+
     def setUp(self):
         self.base_args = [
             "--line", "480",
@@ -68,9 +88,16 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(args.departure_times, [time(15, 5)])
 
     @patch("main.analyze_period")
+    @patch("main.config_arguments", return_value=[])
+    def test_empty_config_fails_before_analysis(self, load_config, analyze_period):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main([])
+        load_config.assert_called_once()
+        analyze_period.assert_not_called()
+
+    @patch("main.analyze_period")
     def test_invalid_inputs_fail_before_analysis(self, analyze_period):
         invalid_arguments = [
-            [],
             self.base_args,  # must choose a departure filter or all departures
             self.base_args + ["--all-departures", "--departure-time", "08:00"],
             self.base_args + ["--departure-time", "24:00"],

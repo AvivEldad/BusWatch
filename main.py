@@ -1,4 +1,7 @@
 import argparse
+import sys
+import tomllib
+from pathlib import Path
 import logging
 import json
 import requests
@@ -177,9 +180,39 @@ def positive_int(value):
     return number
 
 
+CONFIG_PATH = Path(__file__).with_name("config.toml")
+
+
+def config_arguments(path):
+    """Convert TOML settings to options so both inputs share CLI validation."""
+    with path.open("rb") as stream:
+        config = tomllib.load(stream)
+
+    options = []
+    for key, value in config.items():
+        if key == "departure_times":
+            if not isinstance(value, list) or not value:
+                raise ValueError("departure_times must be a non-empty array")
+            options.extend(f"--departure-time={item}" for item in value)
+        elif key == "all_departures":
+            if not isinstance(value, bool):
+                raise ValueError("all_departures must be true or false")
+            if value:
+                options.append("--all-departures")
+        elif key in {"line", "operator_ref", "direction", "alternative",
+                     "stop_code", "start_date", "end_date"}:
+            if type(value) not in (str, int, date):
+                raise ValueError(f"Invalid value for {key}")
+            options.append(f"--{key.replace('_', '-')}={value}")
+        else:
+            raise ValueError(f"Unknown setting: {key}")
+    return options
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Analyze historical bus arrivals at a selected stop."
+        description="Analyze historical bus arrivals at a selected stop.",
+        epilog="Run without arguments to use config.toml beside main.py.",
     )
     parser.add_argument("--line", dest="line_number", type=non_empty_text, required=True,
                         help="Public bus line number, e.g. 110")
@@ -205,6 +238,13 @@ def parse_args(argv=None):
         help="Analyze every scheduled departure for the selected route and dates",
     )
 
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        try:
+            argv = config_arguments(CONFIG_PATH)
+        except (OSError, ValueError) as error:
+            parser.error(f"{CONFIG_PATH}: {error}")
     args = parser.parse_args(argv)
     if args.end_date is None:
         args.end_date = args.start_date
